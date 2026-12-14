@@ -1,7 +1,7 @@
 // SLACK OR SNAP! — every fish runs AT you. Slack piles up: reel it out or
 // the hook falls free. Overtighten against a surge and the line snaps.
 // One economy path: land the fish, bank floor(kg x price x tight-line tier).
-import { SPECIES, SPOTS, LURES, TACKLE, BOSSES, FOOTER, INTENTS } from './data.js';
+import { SPECIES, SPOTS, LURES, LURE_FX, TACKLE, BOSSES, FOOTER, INTENTS } from './data.js';
 import { drawFish, drawPopper } from './fish.js';
 
 const cv = document.getElementById('game');
@@ -29,11 +29,12 @@ const sail = SPECIES[0];
 const G = {
   phase: 'fight', t: 0, spot: 5, lure: 0, overlay: '',
   fish: sail, kg: 41.2, tension: 52, slack: 68, stamina: 38,
-  intent: INTENTS[0], nextIntent: INTENTS[1], intentT: 1.4,
+  intent: INTENTS[0], nextIntent: INTENTS[1], thirdIntent: INTENTS[2], intentT: 1.4,
   tightTime: 26, fightTime: 34, msg: '', msgT: 0,
   castT: 0, biteT: 0, bobber: { x: 830, y: 512 },
   queue: [SPECIES[7], SPECIES[1]], // NEXT Wahoo, THEN boss Black Marlin
   handOn: [1, 1, 1, 1, 1], owned: new Set(TACKLE.filter(t => t.hand).map(t => t.fx)),
+  packOff: new Set(), // Tackle Backpack: one owned shop item rides as a 6th hand card
   keys: {}, buttons: [],
 };
 if (SHOT === 'cast') { G.phase = 'bite'; G.overlay = 'map'; }
@@ -44,7 +45,9 @@ if (SHOT === 'won') {
   earned = receipts.reduce((s, r) => s + r.bank, 0); wallet = earned;
   G.tension = 0; G.slack = 12; G.stamina = 0;
 }
-const fxOn = fx => { const i = TACKLE.findIndex(t => t.fx === fx); return i < 5 ? !!G.handOn[i] : G.owned.has(fx); };
+const fxOn = fx => { const i = TACKLE.findIndex(t => t.fx === fx); return i < 5 ? !!G.handOn[i] : G.owned.has(fx) && !G.packOff.has(fx); };
+// Carbon Rod 8ft widens the green tension band by 8 (35-75 -> 31-79).
+const greenBand = () => fxOn('rod') ? [31, 79] : [35, 75];
 const slackLimit = () => 100 + (fxOn('hook') ? 25 : 0);
 const snapLimit = () => 100 + (fxOn('leader') ? 20 : 0);
 const tier = () => { const r = G.fightTime ? G.tightTime / G.fightTime : 0; return r >= 0.65 ? { m: 1.8, label: 'TIGHT-LINE' } : r >= 0.4 ? { m: 1.5, label: 'STEADY' } : { m: 1.0, label: 'LOOSE' }; };
@@ -282,8 +285,13 @@ function intentPanel() {
   c.beginPath(); c.moveTo(26, 292); c.lineTo(220, 292); c.stroke();
   txt('QUEUE', 26, 310, 13, '#9fd8e8');
   txt(`NEXT  ${G.queue[0].name}`, 26, 332, 14.5, '#fff');
-  txt(`THEN  ${G.queue[1].name} ★`, 26, 354, 14.5, '#f7d154');
+  txt(`THEN  ${G.queue[1].name}${G.queue[1].boss ? ' ★' : ''}`, 26, 354, 14.5, '#f7d154');
   txt(`${SPOTS[G.spot]} · ${LURES[G.lure]}`, 26, 378, 13, '#9fd8e8');
+  // Polarised Glasses: the intent after THEN, shown one step early.
+  if (fxOn('glasses')) {
+    panel(12, 398, 222, 34);
+    txt(`AFTER  ${G.thirdIntent.label} ${G.thirdIntent.stat} +${G.thirdIntent.amt}`, 26, 416, 13.5, '#ffe9b8', 'left', 900);
+  }
 }
 
 function ledgerPanel() {
@@ -307,8 +315,12 @@ function meters() {
   txt('TENSION', 344, 605, 14, '#ffb08a', 'left', 900);
   const bx = 428, bw = 400;
   bar(bx, 597, bw, 15, 1, 'rgba(255,255,255,.14)');
+  const [gLo, gHi] = greenBand();
   c.fillStyle = 'rgba(46,158,91,.85)';
-  c.fillRect(bx + bw * 0.35, 597, bw * 0.4, 15);
+  c.fillRect(bx + bw * gLo / 100, 597, bw * (gHi - gLo) / 100, 15);
+  // live TIGHT-LINE marker lights while tension sits in the green band
+  if (!SHOT && G.tension >= gLo && G.tension <= gHi && G.slack < 65)
+    chip('TIGHT-LINE ×1.8', bx + bw * gLo / 100, 605, '#2e9e5b', '#fff', 11);
   c.fillStyle = '#ff5a3c'; c.fillRect(bx + bw * 0.88, 597, bw * 0.12, 15);
   const tx = bx + bw * clamp(G.tension / snapLimit(), 0, 1);
   c.fillStyle = '#fff'; c.beginPath();
@@ -352,6 +364,23 @@ function handAndButtons() {
   };
   btn(956, 650, 152, 104, 'REEL ↑', 'hold W / ↑ · eat slack', '#1c7a9e', null, G.keys.reel);
   btn(1116, 650, 152, 104, 'GIVE ↓', 'hold S / ↓ · ease off', '#c1442e', null, G.keys.give);
+  // Tackle Backpack +1 hand card slot: the first owned shop item becomes a
+  // toggleable 6th hand card (key 6 / click); off means its fx stops reading.
+  if (fxOn('pack')) {
+    const slot = TACKLE.find(t => !t.hand && t.fx !== 'pack' && G.owned.has(t.fx));
+    rr(956, 560, 312, 80, 12);
+    c.fillStyle = slot && !G.packOff.has(slot.fx) ? '#fff3d6' : 'rgba(220,228,232,.75)'; c.fill();
+    c.strokeStyle = '#f2762e'; c.lineWidth = 2.6; c.stroke();
+    txt('6 · BACKPACK SLOT', 972, 584, 14, '#8c4a1c', 'left', 900);
+    txt(slot ? `${slot.name} — ${G.packOff.has(slot.fx) ? 'OFF' : 'ON'}` : 'buy tackle to fill this slot',
+      972, 612, 16, '#17324a', 'left', 900);
+    if (slot) G.buttons.push({ x: 956, y: 560, w: 312, h: 80, act: () => togglePackSlot() });
+  }
+}
+function togglePackSlot() {
+  const slot = TACKLE.find(t => !t.hand && t.fx !== 'pack' && G.owned.has(t.fx));
+  if (!slot) return;
+  G.packOff.has(slot.fx) ? G.packOff.delete(slot.fx) : G.packOff.add(slot.fx);
 }
 
 function footer() {
@@ -498,16 +527,25 @@ function wonOverlay(t) {
 
 // ---- simulation ----
 function pickFish() {
+  // The QUEUE panel is a promise: NEXT is the fish you hook now, THEN is
+  // next after it. Refill honours spot (75% local pool), the lure's target
+  // shape (x3 weight), and Live Bait Well (+10% the refill is also a boss).
+  G.fish = G.queue.shift();
+  G.kg = +(G.fish.lo + rnd() * (G.fish.hi - G.fish.lo)).toFixed(1);
   const pool = SPECIES.filter(s => s.spot === G.spot);
   const list = pool.length && rnd() < 0.75 ? pool : SPECIES;
-  G.fish = list[Math.floor(rnd() * list.length)];
-  G.kg = +(G.fish.lo + rnd() * (G.fish.hi - G.fish.lo)).toFixed(1);
-  G.queue = [SPECIES[Math.floor(rnd() * SPECIES.length)], BOSSES[Math.floor(rnd() * BOSSES.length)]];
+  const shape = LURE_FX[G.lure].shape;
+  const weighted = list.flatMap(s => s.shape === shape ? [s, s, s] : [s]);
+  const refill = fxOn('baitwell') && rnd() < 0.10
+    ? BOSSES[Math.floor(rnd() * BOSSES.length)]
+    : weighted[Math.floor(rnd() * weighted.length)];
+  G.queue.push(refill);
 }
 function startFight() {
   G.phase = 'fight'; G.tension = 48; G.slack = 30;
   G.stamina = 55 + G.kg * 0.9; G.tightTime = 0; G.fightTime = 0;
   G.intent = INTENTS[Math.floor(rnd() * 3)]; G.nextIntent = INTENTS[Math.floor(rnd() * INTENTS.length)];
+  G.thirdIntent = INTENTS[Math.floor(rnd() * INTENTS.length)];
   G.intentT = 2.4; G.msg = `HOOKED! ${G.fish.name} ${G.kg.toFixed(1)} kg — it runs AT you!`; G.msgT = 3;
 }
 function landFish() {
@@ -529,7 +567,7 @@ function update(dt) {
     if (G.castT > 0.9) { G.phase = 'wait'; G.biteT = (1.6 + rnd() * 2.6) * (fxOn('chum') ? 0.6 : 1); }
   } else if (G.phase === 'wait') {
     G.biteT -= dt;
-    if (G.biteT <= 0) { G.phase = 'bite'; G.biteT = 0.95 * (fxOn('file') ? 1.3 : 1); pickFish(); }
+    if (G.biteT <= 0) { G.phase = 'bite'; G.biteT = 0.95 * LURE_FX[G.lure].bite * (fxOn('file') ? 1.3 : 1); pickFish(); }
   } else if (G.phase === 'bite') {
     G.biteT -= dt;
     if (G.biteT <= 0) { G.phase = 'ready'; G.msg = 'Too slow — the fish spat the popper. SPACE to cast again.'; G.msgT = 3; }
@@ -537,21 +575,23 @@ function update(dt) {
     G.fightTime += dt; G.intentT -= dt;
     const it = G.intent, rate = it.amt / 2.4;
     if (it.id === 'runat') G.slack += rate * dt;
-    else if (it.id === 'shake') G.slack += rate * 2.2 * dt * (fxOn('swivel') ? 0.5 : 1);
+    else if (it.id === 'shake') G.slack += rate * dt * (fxOn('swivel') ? 0.5 : 1); // +18 over 2.4 s, as framed
     else if (it.id === 'surge') G.tension += rate * dt * (fxOn('drag') ? 0.7 : 1);
     else if (it.id === 'jump') G.tension += (G.keys.reel ? rate * 1.6 : rate * 0.5) * dt * (fxOn('shock') ? 0.4 : 1);
     else if (it.id === 'dive') G.tension += rate * dt;
-    if (G.keys.reel) { G.slack -= (fxOn('reel') ? 37 : 26) * dt; G.tension += 7 * dt; }
+    if (G.keys.reel) { G.slack -= (fxOn('reel') ? 36.4 : 26) * dt; G.tension += 7 * dt; } // FAST SPOOL = +40% exactly
     if (G.keys.give) { G.tension -= (fxOn('grease') ? 38 : 30) * dt; G.slack += 6 * dt; }
     G.tension += (45 - G.tension) * 0.12 * dt * (fxOn('braid') ? 0.85 : 1);
     if (G.tension > 60) G.slack -= 3 * dt;
     G.tension = clamp(G.tension, 0, snapLimit() + 5);
     G.slack = clamp(G.slack, 0, slackLimit() + 5);
-    const green = G.tension >= 35 && G.tension <= 75 && G.slack < 65;
+    const [gLo, gHi] = greenBand();
+    const green = G.tension >= gLo && G.tension <= gHi && G.slack < 65;
     if (green) { G.stamina -= 6.5 * dt * (fxOn('belt') ? 1.2 : 1); G.tightTime += dt; }
     if (G.intentT <= 0) {
       G.intent = G.nextIntent;
-      G.nextIntent = INTENTS[Math.floor(rnd() * INTENTS.length)];
+      G.nextIntent = G.thirdIntent;
+      G.thirdIntent = INTENTS[Math.floor(rnd() * INTENTS.length)];
       G.intentT = 2.4;
     }
     if (G.slack >= slackLimit()) loseFish('SLACK! The hook fell free — reel the run out next time.');
@@ -617,7 +657,9 @@ function pressSpace() {
   if (G.overlay) { G.overlay = ''; return; }
   if (G.phase === 'ready' || G.phase === 'lost' || G.phase === 'landed') {
     G.phase = 'cast'; G.castT = 0;
-    G.bobber = { x: 760 + rnd() * 260, y: 500 + rnd() * 60 };
+    // Outrigger Clip: cast distance +30% from the rod tip (x=478).
+    const dist = (760 + rnd() * 260 - 478) * (fxOn('clip') ? 1.3 : 1);
+    G.bobber = { x: Math.min(1240, 478 + dist), y: 500 + rnd() * 60 };
   } else if (G.phase === 'bite') startFight();
   else if (G.phase === 'won') {
     receipts = []; earned = 0; wallet = 0; G.phase = 'ready';
@@ -631,6 +673,7 @@ addEventListener('keydown', e => {
   if (k === 'arrowup' || k === 'w') G.keys.reel = true;
   if (k === 'arrowdown' || k === 's') G.keys.give = true;
   if (k >= '1' && k <= '5') G.handOn[+k - 1] ^= 1;
+  if (k === '6' && fxOn('pack')) togglePackSlot();
   if (k === 'b') G.overlay = G.overlay === 'shop' ? '' : 'shop';
   if (k === 'm') G.overlay = G.overlay === 'map' ? '' : 'map';
   if (k === 'escape') G.overlay = '';

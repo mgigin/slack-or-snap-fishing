@@ -72,6 +72,23 @@ export const LURES = [
   'Koi Pellet Rig', 'Catfish Stink Bait', 'Arowana Frog', 'Boss Bill Teaser',
 ];
 
+// Each lure really fishes: species of its target shape are weighted x3 in
+// the queue refill pool, and bite scales the hookset window (1 = 0.95 s).
+export const LURE_FX = [
+  { shape: 'trevally', bite: 1.0 }, // Coral Popper 90
+  { shape: 'mackerel', bite: 0.95 }, // Skipjack Stickbait
+  { shape: 'tuna', bite: 0.9 }, // Sardine Jig 60g
+  { shape: 'snapper', bite: 1.05 }, // Reef Spoon
+  { shape: 'perch', bite: 1.1 }, // Mangrove Soft Prawn
+  { shape: 'eel', bite: 1.2 }, // Night Squid Glow
+  { shape: 'tuna', bite: 0.9 }, // Tuna Feather
+  { shape: 'mackerel', bite: 0.85 }, // Wahoo Bomb
+  { shape: 'koi', bite: 1.25 }, // Koi Pellet Rig
+  { shape: 'catfish', bite: 1.15 }, // Catfish Stink Bait
+  { shape: 'pike', bite: 1.0 }, // Arowana Frog
+  { shape: 'marlin', bite: 0.8 }, // Boss Bill Teaser
+];
+
 // Tackle: the first five are the hand cards (real effects in the fight sim);
 // the rest live in the shop. effect keys are read by the fight loop.
 export const TACKLE = [
