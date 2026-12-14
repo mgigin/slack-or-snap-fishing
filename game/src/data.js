@@ -145,7 +145,7 @@ export const TACKLE = [
 ];
 
 export const BOSSES = SPECIES.filter(s => s.boss);
-export const FOOTER = `${SPECIES.length} species · ${BOSSES.length} bosses · ${SPOTS.length} spots · ${LURES.length} lures · ${TACKLE.length} tackle`;
+export const FOOTER = `${BASE_SPECIES.length} species × 3 waters · ${BOSSES.length} bosses · ${SPOTS.length} spots · ${LURES.length} lures · ${TACKLE.length} tackle`;
 
 // Fight intents: what the fish does next, telegraphed with real numbers.
 export const INTENTS = [

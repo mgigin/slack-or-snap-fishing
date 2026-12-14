@@ -1,7 +1,7 @@
 // SLACK OR SNAP! — every fish runs AT you. Slack piles up: reel it out or
 // the hook falls free. Overtighten against a surge and the line snaps.
 // One economy path: land the fish, bank floor(kg x price x tight-line tier).
-import { SPECIES, SPOTS, LURES, LURE_FX, TACKLE, BOSSES, FOOTER, INTENTS } from './data.js';
+import { SPECIES, BASE_SPECIES, SPOTS, LURES, LURE_FX, TACKLE, BOSSES, FOOTER, INTENTS } from './data.js';
 import { drawFish, drawPopper } from './fish.js';
 
 const cv = document.getElementById('game');
@@ -24,6 +24,10 @@ let receipts = [
 ].map(r => ({ ...r, bank: bankOf(r.kg, r.price, r.mult) }));
 let earned = receipts.reduce((s, r) => s + r.bank, 0); // 350+210+307 = 867
 let wallet = earned;
+// Fish log: one entry per landed species (count + best kg). Completing all
+// 48 base species pays +25% bank on every later landing (see landFish).
+let catchLog = receipts.map(r => ({ name: r.name, count: 1, best: r.kg }));
+const logBonus = () => catchLog.length >= BASE_SPECIES.length ? 1.25 : 1;
 const sail = SPECIES[0];
 
 const G = {
@@ -32,13 +36,13 @@ const G = {
   intent: INTENTS[0], nextIntent: INTENTS[1], thirdIntent: INTENTS[2], intentT: 1.4,
   tightTime: 26, fightTime: 34, msg: '', msgT: 0,
   castT: 0, biteT: 0, bobber: { x: 830, y: 512 },
-  queue: [SPECIES[7], SPECIES[1]], // NEXT Wahoo, THEN boss Black Marlin
+  queue: [SPECIES[7], SPECIES[1], SPECIES[8]], // NEXT Wahoo, THEN boss Black Marlin, AFTER Mahi-Mahi
   handOn: [1, 1, 1, 1, 1], owned: new Set(TACKLE.filter(t => t.hand).map(t => t.fx)),
   packOff: new Set(), // Tackle Backpack: one owned shop item rides as a 6th hand card
   rival: 612, rivalT: 9, // rival boat banks a fish every ~9 s of fight time
   keys: {}, buttons: [],
 };
-if (SHOT === 'cast') { G.phase = 'bite'; G.overlay = 'map'; }
+if (SHOT === 'cast') { G.phase = 'bite'; G.biteT = 0.72; G.bobber = { x: 660, y: 516 }; }
 if (SHOT === 'shop') { G.overlay = 'shop'; }
 if (SHOT === 'won') {
   G.phase = 'won';
@@ -52,7 +56,7 @@ const greenBand = () => fxOn('rod') ? [31, 79] : [35, 75];
 const slackLimit = () => 100 + (fxOn('hook') ? 25 : 0);
 const snapLimit = () => 100 + (fxOn('leader') ? 20 : 0);
 const tier = () => { const r = G.fightTime ? G.tightTime / G.fightTime : 0; return r >= 0.65 ? { m: 1.8, label: 'TIGHT-LINE' } : r >= 0.4 ? { m: 1.5, label: 'STEADY' } : { m: 1.0, label: 'LOOSE' }; };
-const planBank = () => bankOf(G.kg, G.fish.price, tier().m);
+const planBank = () => Math.floor(bankOf(G.kg, G.fish.price, tier().m) * logBonus());
 
 // ---- drawing helpers ----
 function rr(x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
@@ -291,7 +295,7 @@ function topBars() {
   c.fillStyle = '#0e2a3f'; c.fillRect(0, 0, W, 58);
   txtO('SLACK OR SNAP!', 16, 30, 35, '#f7d154', 'left');
   txt('WHEN A FISH RUNS AT YOU, SLACK PILES UP — REEL IT OUT OR THE HOOK FALLS FREE;', 372, 19, 16.5, '#eaf6f8');
-  txt(`OVERTIGHTEN AND THE LINE SNAPS.  ${SPECIES.length} SPECIES · ${BOSSES.length} BOSSES · ${SPOTS.length} SPOTS · ${LURES.length} LURES`, 372, 41, 16.5, '#9fd8e8');
+  txt(`OVERTIGHTEN AND THE LINE SNAPS.  ${BASE_SPECIES.length} SPECIES × 3 WATERS · ${BOSSES.length} BOSSES · ${SPOTS.length} SPOTS · ${LURES.length} LURES`, 372, 41, 16.5, '#9fd8e8');
   c.fillStyle = '#fff3d6'; c.fillRect(0, 58, W, 36);
   const tr = tier();
   txt(`PLAN  ${G.kg.toFixed(1)} kg × ${G.fish.price}c × ${tr.label} ×${tr.m.toFixed(1)} = BANK +${fmt(planBank())}c`,
@@ -301,7 +305,7 @@ function topBars() {
 }
 
 function intentPanel() {
-  panel(12, 106, 222, 286);
+  panel(12, 106, 222, 302);
   txt('FISH INTENT', 26, 128, 15, '#9fd8e8');
   chip('NEXT', 26, 152, '#c1442e', '#fff', 14);
   txt(G.intent.label, 92, 152, 21, '#fff', 'left', 900);
@@ -313,14 +317,15 @@ function intentPanel() {
   txt(G.nextIntent.label, 92, 248, 18, '#dfe9ee', 'left', 900);
   txt(`${G.nextIntent.stat} +${G.nextIntent.amt}`, 26, 274, 19, '#b8ccd4', 'left', 900);
   c.beginPath(); c.moveTo(26, 292); c.lineTo(220, 292); c.stroke();
-  txt('QUEUE', 26, 310, 13, '#9fd8e8');
-  txt(`NEXT  ${G.queue[0].name}`, 26, 332, 14.5, '#fff');
-  txt(`THEN  ${G.queue[1].name}${G.queue[1].boss ? ' ★' : ''}`, 26, 354, 14.5, '#f7d154');
-  txt(`${SPOTS[G.spot]} · ${LURES[G.lure]}`, 26, 378, 13, '#9fd8e8');
+  txt('QUEUE — 3 FISH DEEP', 26, 308, 13, '#9fd8e8');
+  txt(`NEXT  ${G.queue[0].name}`, 26, 330, 14.5, '#fff');
+  txt(`THEN  ${G.queue[1].name}${G.queue[1].boss ? ' ★' : ''}`, 26, 352, 14.5, '#f7d154');
+  txt(`AFTER  ${G.queue[2].name}`, 26, 374, 14.5, '#bfe9f5');
+  txt(`${SPOTS[G.spot]} · ${LURES[G.lure]}`, 26, 396, 13, '#9fd8e8');
   // Polarised Glasses: the intent after THEN, shown one step early.
   if (fxOn('glasses')) {
-    panel(12, 398, 222, 34);
-    txt(`AFTER  ${G.thirdIntent.label} ${G.thirdIntent.stat} +${G.thirdIntent.amt}`, 26, 416, 13.5, '#ffe9b8', 'left', 900);
+    panel(12, 414, 222, 34);
+    txt(`AFTER  ${G.thirdIntent.label} ${G.thirdIntent.stat} +${G.thirdIntent.amt}`, 26, 432, 13.5, '#ffe9b8', 'left', 900);
   }
 }
 
@@ -543,40 +548,74 @@ function mapOverlay(t) {
 }
 
 function shopOverlay() {
-  c.fillStyle = 'rgba(8,28,42,.55)'; c.fillRect(0, 94, W, 554);
-  panel(150, 106, 772, 470);
-  txt(`TACKLE SHOP — ${TACKLE.length} items, every effect real`, 174, 134, 21, '#f7d154', 'left', 900);
-  txt(`wallet ${fmt(wallet)}c · click to buy · B/Esc close`, 898, 134, 14, '#9fd8e8', 'right');
-  TACKLE.forEach((t, i) => {
-    const col = i % 3, row = Math.floor(i / 3);
-    const x = 174 + col * 252, y = 156 + row * 68, owned = G.owned.has(t.fx);
-    rr(x, y, 240, 58, 10);
-    c.fillStyle = t.hand ? '#fff3d6' : owned ? 'rgba(46,158,91,.3)' : 'rgba(255,255,255,.1)'; c.fill();
-    c.strokeStyle = t.hand ? '#f2762e' : 'rgba(140,220,235,.45)'; c.lineWidth = 2; c.stroke();
-    txt(t.name, x + 12, y + 17, 14.5, t.hand ? '#17324a' : '#fff', 'left', 900);
-    txt(t.desc, x + 12, y + 39, 12.5, t.hand ? '#4a5a66' : '#b8ccd4');
-    txt(t.hand ? 'IN HAND' : owned ? 'OWNED' : `${t.cost}c`, x + 228, y + 17, 13.5,
-      t.hand ? '#c1442e' : owned ? '#8ce8a8' : wallet >= t.cost ? '#f7d154' : '#ff9a6e', 'right', 900);
-    if (!owned) G.buttons.push({ x, y, w: 240, h: 58, act: () => {
+  // Clean tackle-shop panel per CEO reference: tabs Gear / Spots / Fish log,
+  // a readable fish-log card grid, silhouettes for uncaught species, and a
+  // big catch card for the next boss. No stacked HUD over the scene.
+  c.fillStyle = 'rgba(8,28,42,.45)'; c.fillRect(0, 94, W, 554);
+  panel(70, 104, 1140, 478, 'rgba(13,34,52,.96)', 'rgba(140,220,235,.65)');
+  // header: coin wallet + tabs
+  c.fillStyle = '#f7d154'; c.beginPath(); c.arc(112, 136, 13, 0, 7); c.fill();
+  txt('c', 112, 137, 15, '#8c4a1c', 'center', 900);
+  txt(`${fmt(wallet)}c`, 134, 136, 21, '#fff', 'left', 900);
+  ['Gear', 'Spots', 'Fish log'].forEach((tab, i) => {
+    const x = 330 + i * 150, active = tab === 'Fish log';
+    rr(x, 116, 136, 40, 10);
+    c.fillStyle = active ? '#f2762e' : 'rgba(255,255,255,.12)'; c.fill();
+    txt(tab, x + 68, 137, 18, '#fff', 'center', 900);
+    G.buttons.push({ x, y: 116, w: 136, h: 40, act: () => { G.overlay = tab === 'Spots' ? 'map' : 'shop'; } });
+  });
+  txt(`${catchLog.length}/${BASE_SPECIES.length} caught. All ${BASE_SPECIES.length} gives +25% coins.`,
+    1188, 136, 16.5, '#ffe9b8', 'right', 800);
+  // fish-log grid 4x3: caught cards in colour, the rest silhouettes
+  const shown = [7, 8, 6, 0, 1, 2, 3, 4, 5, 9, 10, 11].map(i => BASE_SPECIES[i]);
+  shown.forEach((sp, i) => {
+    const col = i % 4, row = Math.floor(i / 4);
+    const x = 94 + col * 196, y = 172 + row * 108;
+    const entry = catchLog.find(e => e.name === sp.name);
+    rr(x, y, 184, 96, 12);
+    c.fillStyle = entry ? '#eaf6f8' : 'rgba(255,255,255,.10)'; c.fill();
+    c.strokeStyle = sp.boss ? '#f7d154' : 'rgba(140,220,235,.5)'; c.lineWidth = sp.boss ? 3 : 2; c.stroke();
+    c.save(); c.translate(x + 92, y + 34);
+    if (!entry) c.globalAlpha = 0.28;
+    drawFish(c, entry ? sp : { ...sp, body: '#5d7d8c', belly: '#5d7d8c', mark: '#5d7d8c' }, 92);
+    c.restore();
+    if (entry) {
+      txt(sp.name.replace('Indo-Pacific ', ''), x + 92, y + 66, 15, '#17324a', 'center', 900);
+      txt(`×${entry.count} · best ${entry.best.toFixed(1)} kg`, x + 92, y + 84, 13.5, '#4a5a66', 'center', 800);
+    } else {
+      txt('???', x + 92, y + 66, 17, '#b8ccd4', 'center', 900);
+      txt(sp.boss ? '★ Legendary' : sp.price >= 15 ? 'Rare' : 'Common', x + 92, y + 84, 13.5,
+        sp.boss ? '#f7d154' : '#9fd8e8', 'center', 800);
+    }
+  });
+  // gear strip under the grid: real shop items, click to buy
+  txt('GEAR — click to buy, every effect real', 94, 508, 15, '#9fd8e8', 'left', 900);
+  TACKLE.filter(t => !t.hand).slice(0, 4).forEach((t, i) => {
+    const x = 94 + i * 196, y = 522, owned = G.owned.has(t.fx);
+    rr(x, y, 184, 44, 10);
+    c.fillStyle = owned ? 'rgba(46,158,91,.35)' : 'rgba(255,255,255,.12)'; c.fill();
+    c.strokeStyle = 'rgba(140,220,235,.5)'; c.lineWidth = 2; c.stroke();
+    txt(t.name, x + 10, y + 14, 13, '#fff', 'left', 900);
+    txt(`${t.desc} · ${owned ? 'OWNED' : t.cost + 'c'}`, x + 10, y + 32, 11.5, '#b8ccd4');
+    if (!owned) G.buttons.push({ x, y, w: 184, h: 44, act: () => {
       if (wallet >= t.cost) { wallet -= t.cost; G.owned.add(t.fx); G.msg = `${t.name} bought — ${t.desc}`; }
       else G.msg = `Need ${t.cost}c for ${t.name} (wallet ${wallet}c)`;
       G.msgT = 3;
     } });
   });
-  panel(938, 106, 330, 470);
-  txt('LANDING RECEIPTS', 960, 134, 18, '#f7d154', 'left', 900);
-  receipts.forEach((r, i) => {
-    const y = 172 + i * 74;
-    txt(r.name, 960, y, 16, '#fff', 'left', 900);
-    txt(`${r.kg.toFixed(1)} kg × ${r.price}c × ${r.mult.toFixed(1)}`, 960, y + 24, 14, '#9fd8e8');
-    txt(`= ${fmt(r.bank)}c`, 1246, y + 12, 19, '#8ce8a8', 'right', 900);
-  });
-  const y = 172 + receipts.length * 74;
-  c.strokeStyle = 'rgba(140,220,235,.4)';
-  c.beginPath(); c.moveTo(960, y - 16); c.lineTo(1246, y - 16); c.stroke();
-  txt(`BANKED ${fmt(earned)}c`, 960, y + 8, 19, '#f7d154', 'left', 900);
-  txt(`goal ${fmt(GOAL)}c · ${fmt(Math.max(0, GOAL - earned))}c to go`, 960, y + 34, 14, '#9fd8e8');
-  bar(960, y + 52, 286, 12, earned / GOAL, '#2e9e5b');
+  // catch card: the next boss, big and clean
+  const boss = G.queue[1];
+  panel(906, 172, 282, 394, '#fff3d6', '#f2762e');
+  txt('★ NEXT BOSS — CATCH CARD', 1047, 196, 15, '#8c4a1c', 'center', 900);
+  c.save(); c.translate(1047, 272); drawFish(c, boss, 176); c.restore();
+  txt(boss.name.toUpperCase(), 1047, 340, 24, '#17324a', 'center', 900, '"Arial Black", Arial');
+  txt(`${boss.lo}–${boss.hi} kg · ${boss.price}c/kg`, 1047, 370, 17, '#4a5a66', 'center', 800);
+  txt(`haunts ${SPOTS[boss.spot]}`, 1047, 396, 15, '#4a5a66', 'center', 700);
+  txt('THEN in your queue — land the', 1047, 430, 14.5, '#17324a', 'center', 800);
+  txt('sailfish and it strikes next.', 1047, 452, 14.5, '#17324a', 'center', 800);
+  rr(946, 486, 202, 52, 12); c.fillStyle = '#1c7a9e'; c.fill();
+  txt('Back to fishing', 1047, 513, 18, '#fff', 'center', 900);
+  G.buttons.push({ x: 946, y: 486, w: 202, h: 52, act: () => { G.overlay = ''; } });
 }
 
 function wonOverlay(t) {
@@ -640,6 +679,9 @@ function startFight() {
 function landFish() {
   const bank = planBank();
   receipts.push({ name: G.fish.name, kg: G.kg, price: G.fish.price, mult: tier().m, bank });
+  const entry = catchLog.find(e => e.name === G.fish.name);
+  if (entry) { entry.count++; entry.best = Math.max(entry.best, G.kg); }
+  else catchLog.push({ name: G.fish.name, count: 1, best: G.kg });
   earned += bank; wallet += bank;
   G.phase = earned >= GOAL ? 'won' : 'landed';
   G.msg = `LANDED ${G.fish.name} ${G.kg.toFixed(1)} kg — BANK +${fmt(bank)}c`; G.msgT = 4;
@@ -720,9 +762,19 @@ function draw() {
       drawPopper(c, bx + 34, by + 6, 0.8, 0.25);
     }
     if (G.phase === 'bite') {
-      txtO('BITE!', bx, by - 66, 58, '#f7d154');
-      txt('SPACE — HOOKSET!', bx, by - 32, 21, '#fff', 'center', 900);
-      bar(bx - 90, by - 18, 180, 10, clamp(G.biteT, 0, 1), '#ff5a3c', 'rgba(10,38,56,.6)');
+      // STRIKE SCENE: the queue fish lunges out of the water at the popper,
+      // mouth open on the hook, splash ring + hookset window counting down.
+      const sf = G.queue[0];
+      splash(bx + 120, by + 26, 120, G.t);
+      c.save(); c.translate(bx + 190, by - 92 + Math.sin(G.t * 7) * 4); c.rotate(0.42);
+      const sm = drawFish(c, sf, 330);
+      c.restore();
+      drawPopper(c, bx + 34, by + 6, 1.15, 0.25);
+      chip(`STRIKE! ${sf.name.toUpperCase()} ${sf.lo}–${sf.hi} KG · ${sf.price}c/KG`, bx - 40, by - 196, 'rgba(90,30,18,.92)', '#ffd9c4', 17);
+      txtO('BITE!', bx - 130, by - 120, 64, '#f7d154');
+      txt('SPACE — HOOKSET!', bx - 130, by - 78, 23, '#fff', 'center', 900);
+      bar(bx - 230, by - 58, 200, 12, clamp(G.biteT, 0, 1), '#ff5a3c', 'rgba(10,38,56,.6)');
+      txt(`window ${Math.max(0, G.biteT).toFixed(2)}s · ${LURES[G.lure]}`, bx - 130, by - 36, 14.5, '#ffe9b8', 'center', 800);
     }
     if (G.phase === 'ready') txtO('SPACE TO CAST', 830, 430, 40, '#fff');
     if (G.phase === 'wait') txt('watch the bobber…', bx, by - 64, 19, '#fff', 'center', 800);
@@ -732,7 +784,7 @@ function draw() {
   else if (G.phase !== 'won' && G.overlay !== 'shop') { intentPanel(); ledgerPanel(); }
   if (G.overlay === 'shop') shopOverlay();
   if (G.phase === 'won' && !G.overlay) wonOverlay(G.t);
-  if (G.phase === 'fight') { chainStrip(); meters(); }
+  if (G.phase === 'fight' && !G.overlay) { chainStrip(); meters(); }
   handAndButtons();
   footer();
   if (G.msgT > 0 && G.msg) {
