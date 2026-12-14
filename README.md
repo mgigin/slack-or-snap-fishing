@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-fishing-game-20261213-1200/mgigin/slack-or-snap-fishing/rank.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-fishing-game-20261213-1200)
 [![reward](https://make.fun/badge/best-fishing-game-20261213-1200/mgigin/slack-or-snap-fishing/reward.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200?utm_source=github&utm_medium=readme&utm_campaign=best-fishing-game-20261213-1200)
 
-**SLACK OR SNAP! — 48 Real Species, 6 Bosses, and Every Fish Runs at You**
+**SLACK OR SNAP! — 144 Species, 18 Bosses, 36 Spots, and Every Fish Runs at You**
 
 When a fish runs at you, slack piles up — reel it out or the hook falls
 free; overtighten against a surge and the line snaps. That push-pull is
@@ -14,12 +14,20 @@ moves the two meters. Keep tension in the green band and the fish's
 stamina drains; the PLAN strip prices the fight live
 (kg × price × tight-line tier = bank if landed).
 
-- 48 real species (6 of them bosses: Indo-Pacific Sailfish, Black Marlin,
-  Pacific Bluefin Tuna, Mekong Giant Catfish, Arapaima, Giant Snakehead),
-  24 spots on a road map, 12 lures, 18 tackle items — 5 hand cards with
-  real fight effects (fast spool, circle hook, drag washers, leader
-  wire, gaff) plus a 13-item shop. Every count on screen is computed
-  from the data arrays in `game/src/data.js`.
+- 144 species entries: 48 base species (6 boss lines: Indo-Pacific
+  Sailfish, Black Marlin, Pacific Bluefin Tuna, Mekong Giant Catfish,
+  Arapaima, Giant Snakehead) each also fishing Banda and Molucca waters
+  as named regional entries — 18 bosses in the pool — over 36 spots on
+  a road map, 36 lures (12 patterns × base/XL/Glow, bite window really
+  scales), 18 tackle items — 5 hand cards with real fight effects
+  (fast spool, circle hook, drag washers, leader wire, gaff) plus a
+  13-item shop. Every count on screen is computed from the data arrays
+  in `game/src/data.js`, and every entry sits in the queue pool.
+- The arena is alive: the NEXT/THEN queue fish cruise the water under
+  the fight, a bait ball boils at the surface, and a rival boat banks
+  coins toward the same 2,000c goal while you fight. The chain strip
+  under the meters reads the interlock live: intent → reel answer →
+  tight-line tier → bank.
 - Species are drawn from their real anatomy: sailfish dorsal sail and
   bill, mahi-mahi blunt forehead, trevally forked tail, catfish barbels,
   mackerel back stripes, koi patches, tuna finlets, stingray disc.

@@ -35,6 +35,7 @@ const G = {
   queue: [SPECIES[7], SPECIES[1]], // NEXT Wahoo, THEN boss Black Marlin
   handOn: [1, 1, 1, 1, 1], owned: new Set(TACKLE.filter(t => t.hand).map(t => t.fx)),
   packOff: new Set(), // Tackle Backpack: one owned shop item rides as a 6th hand card
+  rival: 612, rivalT: 9, // rival boat banks a fish every ~9 s of fight time
   keys: {}, buttons: [],
 };
 if (SHOT === 'cast') { G.phase = 'bite'; G.overlay = 'map'; }
@@ -261,7 +262,7 @@ function topBars() {
   c.fillStyle = '#0e2a3f'; c.fillRect(0, 0, W, 58);
   txtO('SLACK OR SNAP!', 16, 30, 35, '#f7d154', 'left');
   txt('WHEN A FISH RUNS AT YOU, SLACK PILES UP — REEL IT OUT OR THE HOOK FALLS FREE;', 372, 19, 16.5, '#eaf6f8');
-  txt('OVERTIGHTEN AND THE LINE SNAPS.  48 REAL SPECIES · 6 BOSSES · EVERY FISH RUNS AT YOU', 372, 41, 16.5, '#9fd8e8');
+  txt(`OVERTIGHTEN AND THE LINE SNAPS.  ${SPECIES.length} SPECIES · ${BOSSES.length} BOSSES · ${SPOTS.length} SPOTS · ${LURES.length} LURES`, 372, 41, 16.5, '#9fd8e8');
   c.fillStyle = '#fff3d6'; c.fillRect(0, 58, W, 36);
   const tr = tier();
   txt(`PLAN  ${G.kg.toFixed(1)} kg × ${G.fish.price}c × ${tr.label} ×${tr.m.toFixed(1)} = BANK +${fmt(planBank())}c`,
@@ -295,7 +296,7 @@ function intentPanel() {
 }
 
 function ledgerPanel() {
-  panel(1046, 106, 222, 200);
+  panel(1046, 106, 222, 238);
   txt('DAY LEDGER', 1060, 128, 15, '#9fd8e8');
   receipts.slice(-4).forEach((r, i) => {
     const y = 152 + i * 27;
@@ -307,6 +308,9 @@ function ledgerPanel() {
   c.beginPath(); c.moveTo(1060, y - 12); c.lineTo(1254, y - 12); c.stroke();
   txt(`BANKED ${fmt(earned)}c`, 1060, y + 4, 16, '#f7d154', 'left', 900);
   txt(`WALLET ${fmt(wallet)}c`, 1060, y + 28, 13, '#9fd8e8');
+  // rival race: same goal, his boat banks while you fight
+  txt(`RIVAL BOAT ${fmt(G.rival)}c`, 1060, y + 56, 14.5, '#ff9a6e', 'left', 900);
+  bar(1060, y + 68, 194, 7, G.rival / GOAL, '#ff7a4d', 'rgba(255,255,255,.16)');
 }
 
 function meters() {
@@ -389,6 +393,53 @@ function footer() {
   txt('SPACE cast/hookset · ↑ reel · ↓ give line · 1–5 tackle · B shop · M map · Q lure', 1264, 781, 14.5, '#9fd8e8', 'right', 700);
 }
 
+// The arena is alive: the QUEUE fish cruise the water under the fight
+// (NEXT left, THEN boss deep right), a bait ball boils between them, and
+// the rival boat works the far edge — one fight, three systems visible.
+function arenaLife(t) {
+  const q0 = G.queue[0], q1 = G.queue[1];
+  c.save(); c.globalAlpha = 0.82;
+  c.translate(392 + Math.sin(t * 0.9) * 14, 512 + Math.sin(t * 1.6) * 4); c.rotate(0.06);
+  drawFish(c, q0, 190); c.restore();
+  chip(`NEXT · ${q0.name.toUpperCase()}`, 300, 468, 'rgba(10,38,56,.85)', '#bfe9f5', 12.5);
+  c.save(); c.globalAlpha = 0.55;
+  c.translate(1090 + Math.sin(t * 0.6 + 2) * 10, 588); c.scale(-1, 1); c.rotate(0.04);
+  drawFish(c, q1, 250); c.restore();
+  chip(`THEN ★ ${q1.name.toUpperCase()}`, 1000, 626, 'rgba(10,38,56,.85)', '#f7d154', 12.5);
+  // bait ball: 26 sardines boiling at the surface
+  c.fillStyle = 'rgba(220,240,245,.9)';
+  for (let i = 0; i < 26; i++) {
+    const a = i * 2.4 + t * 1.8, r = 12 + (i % 5) * 9;
+    c.beginPath();
+    c.ellipse(566 + Math.cos(a) * r * 1.7, 502 + Math.sin(a) * r * 0.42, 7, 2.6, Math.cos(a) * 0.5, 0, 7);
+    c.fill();
+  }
+  txt('BAIT BALL', 566, 534, 11.5, 'rgba(220,240,245,.85)', 'center', 900);
+  // rival boat, far right, rod bent on his own fish
+  c.save(); c.translate(1196, 486 + Math.sin(t * 1.3) * 3);
+  c.fillStyle = '#8c3a2a'; c.beginPath();
+  c.moveTo(-52, 0); c.lineTo(52, 0); c.lineTo(34, 20); c.lineTo(-34, 20); c.closePath(); c.fill();
+  c.strokeStyle = '#17324a'; c.lineWidth = 4; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(-6, 0); c.lineTo(-6, -34); c.stroke(); // rival figure
+  c.beginPath(); c.arc(-6, -42, 8, 0, 7); c.fillStyle = '#f2c894'; c.fill();
+  c.strokeStyle = '#39434e'; c.lineWidth = 3.4;
+  c.beginPath(); c.moveTo(-6, -28); c.quadraticCurveTo(-52, -66, -96, -58); c.stroke(); // bent rod
+  c.strokeStyle = 'rgba(245,250,252,.8)'; c.lineWidth = 1.8;
+  c.beginPath(); c.moveTo(-96, -58); c.quadraticCurveTo(-110, -16, -104, 26); c.stroke();
+  c.restore();
+  chip(`RIVAL ${fmt(G.rival)}c`, 1136, 448, 'rgba(90,30,18,.9)', '#ffd9c4', 12.5);
+}
+
+// Interlock strip: intent -> meter answer -> tier -> bank, one chain.
+function chainStrip() {
+  panel(330, 548, 620, 34, 'rgba(10,38,56,.92)', 'rgba(247,209,84,.65)');
+  const tr = tier();
+  txt(`${G.intent.label} ${G.intent.stat} +${G.intent.amt}`, 344, 565, 14.5, '#6fd3f2', 'left', 900);
+  txt('→ REEL eats slack →', 556, 565, 14.5, '#fff', 'left', 900);
+  txt(`${tr.label} ×${tr.m.toFixed(1)}`, 712, 565, 15.5, '#8ce8a8', 'left', 900);
+  txt(`→ BANK +${fmt(planBank())}c`, 824, 565, 15.5, '#f7d154', 'left', 900);
+}
+
 // hero fish placement per phase; returns mouth in canvas coords
 function heroFish(t) {
   const jump = G.phase === 'fight' && G.intent.id === 'jump' ? Math.sin(clamp(1 - G.intentT / 2.4, 0, 1) * Math.PI) * 46 : 0;
@@ -421,7 +472,7 @@ function heroFish(t) {
 function mapOverlay(t) {
   panel(12, 106, 318, 470);
   txt('SPECIES TABLE', 28, 130, 17, '#f7d154', 'left', 900);
-  txt(`${SPECIES.length} real species · ★ = boss`, 28, 152, 13.5, '#9fd8e8');
+  txt(`${SPECIES.length} species entries · ★ = boss`, 28, 152, 13.5, '#9fd8e8');
   const rows = [0, 6, 7, 8, 9, 10, 11, 12, 13, 1, 2, 3].map(i => SPECIES[i]);
   rows.forEach((s, i) => {
     const y = 184 + i * 33;
@@ -429,12 +480,12 @@ function mapOverlay(t) {
     txt(`${s.boss ? '★ ' : ''}${s.name}`, 104, y - 7, 14, s.boss ? '#f7d154' : '#fff', 'left', 800);
     txt(`${s.lo}–${s.hi} kg · ${s.price}c/kg · ${SPOTS[s.spot]}`, 104, y + 11, 11.5, '#9fd8e8');
   });
-  panel(470, 106, 560, 318);
+  panel(470, 106, 560, 470);
   txt(`SPOT ROAD — ${SPOTS.length} spots`, 492, 132, 19, '#f7d154', 'left', 900);
   txt('click a spot to travel · bosses haunt the deep nodes', 492, 156, 13.5, '#9fd8e8');
   const node = i => {
     const col = i % 6, row = Math.floor(i / 6);
-    return { x: 540 + col * 84 + (row % 2 ? 26 : 0), y: 206 + row * 56 };
+    return { x: 540 + col * 84 + (row % 2 ? 26 : 0), y: 198 + row * 50 };
   };
   c.strokeStyle = 'rgba(247,209,84,.75)'; c.lineWidth = 4; c.lineCap = 'round';
   c.beginPath();
@@ -450,7 +501,7 @@ function mapOverlay(t) {
     if (cur || bossHere) txt(name.replace(/ (River|Bend|Shore|Trench|Deep)$/, ''), p.x, p.y + (cur ? 27 : (i % 2 ? -26 : 27)), 11.5, cur ? '#ffe9b8' : '#e8b8d8', 'center', 800);
     G.buttons.push({ x: p.x - 17, y: p.y - 17, w: 34, h: 34, act: () => { G.spot = i; } });
   });
-  txt(`YOU ARE HERE: ${SPOTS[G.spot]} · lure ${LURES[G.lure]} (Q)`, 492, 404, 15, '#fff', 'left', 900);
+  txt(`YOU ARE HERE: ${SPOTS[G.spot]} · lure ${LURES[G.lure]} (Q)`, 492, 552, 15, '#fff', 'left', 900);
 }
 
 function shopOverlay() {
@@ -573,6 +624,8 @@ function update(dt) {
     if (G.biteT <= 0) { G.phase = 'ready'; G.msg = 'Too slow — the fish spat the popper. SPACE to cast again.'; G.msgT = 3; }
   } else if (G.phase === 'fight') {
     G.fightTime += dt; G.intentT -= dt;
+    G.rivalT -= dt; // rival races the same 2,000c goal from his boat
+    if (G.rivalT <= 0) { G.rival += 90 + Math.floor(rnd() * 160); G.rivalT = 9; }
     const it = G.intent, rate = it.amt / 2.4;
     if (it.id === 'runat') G.slack += rate * dt;
     else if (it.id === 'shake') G.slack += rate * dt * (fxOn('swivel') ? 0.5 : 1); // +18 over 2.4 s, as framed
@@ -606,6 +659,7 @@ function draw() {
   const bend = G.phase === 'fight' ? clamp(G.tension / 100, 0.15, 1) : G.phase === 'bite' ? 0.55 : 0.22;
   const rod = pierAndAngler(G.t, bend);
   if (G.phase === 'fight' || G.phase === 'landed') {
+    arenaLife(G.t);
     const mouth = heroFish(G.t);
     drawLine(rod, mouth, clamp(G.slack / slackLimit(), 0, 1));
     drawPopper(c, mouth.x - 6, mouth.y + 8, 1.05, 0.65); // popper over line end, in the jaw
@@ -640,7 +694,7 @@ function draw() {
   else if (G.phase !== 'won' && G.overlay !== 'shop') { intentPanel(); ledgerPanel(); }
   if (G.overlay === 'shop') shopOverlay();
   if (G.phase === 'won' && !G.overlay) wonOverlay(G.t);
-  if (G.phase === 'fight') meters();
+  if (G.phase === 'fight') { chainStrip(); meters(); }
   handAndButtons();
   footer();
   if (G.msgT > 0 && G.msg) {

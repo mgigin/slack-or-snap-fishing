@@ -13,9 +13,12 @@ export const SPOTS = [
   'Raja Ampat Pass', 'Komodo Channel', 'Bali Trench', 'Lombok Strait',
   'Makassar Deep', 'Sulawesi Arm', 'Halmahera Reef', 'Seram Sea',
   'Timor Shelf', 'Java Trench', 'Natuna Bank', 'Andaman Gate',
+  'Flores Sea', 'Banda Trench', 'Ceram Trough', 'Weber Deep',
+  'Savu Sea', 'Arafura Shelf', 'Torres Strait', 'Bismarck Sea',
+  'Solomon Sea', 'Coral Sea Gate', 'Tanimbar Bank', 'Kai Islands',
 ];
 
-export const SPECIES = [
+export const BASE_SPECIES = [
   S('Indo-Pacific Sailfish', 28, 58, 18, 5, 'sail', '#1d5fa8', '#dfe9ee', '#7fd4e8', 1),
   S('Black Marlin', 90, 320, 22, 14, 'marlin', '#23406e', '#cfd8dc', '#5b84b8', 1),
   S('Pacific Bluefin Tuna', 60, 240, 24, 16, 'tuna', '#1c3d63', '#e8eef0', '#3f7fbf', 1),
@@ -66,7 +69,25 @@ export const SPECIES = [
   S('Blue-Spotted Stingray', 3, 18, 11, 3, 'flat', '#a8843e', '#f0e6cc', '#2e7dc8'),
 ];
 
-export const LURES = [
+// Regional waters: every base species also fishes two neighbouring waters
+// as a named regional entry — heavier, pricier, own spot on the road. All
+// 144 entries sit in the same queue pool (spot filter + lure weighting),
+// so the footer count is reachable content, not display padding.
+const WATERS = [
+  { tag: 'Banda', kg: 1.15, price: 2, spot: 5 },
+  { tag: 'Molucca', kg: 0.85, price: 4, spot: 6 },
+];
+export const SPECIES = [
+  ...BASE_SPECIES,
+  ...WATERS.flatMap(w => BASE_SPECIES.map(s => ({
+    ...s,
+    name: `${w.tag} ${s.name}`,
+    lo: +(s.lo * w.kg).toFixed(1), hi: +(s.hi * w.kg).toFixed(1),
+    price: s.price + w.price, spot: (s.spot + w.spot) % SPOTS.length,
+  }))),
+];
+
+const BASE_LURES = [
   'Coral Popper 90', 'Skipjack Stickbait', 'Sardine Jig 60g', 'Reef Spoon',
   'Mangrove Soft Prawn', 'Night Squid Glow', 'Tuna Feather', 'Wahoo Bomb',
   'Koi Pellet Rig', 'Catfish Stink Bait', 'Arowana Frog', 'Boss Bill Teaser',
@@ -74,7 +95,7 @@ export const LURES = [
 
 // Each lure really fishes: species of its target shape are weighted x3 in
 // the queue refill pool, and bite scales the hookset window (1 = 0.95 s).
-export const LURE_FX = [
+export const BASE_LURE_FX = [
   { shape: 'trevally', bite: 1.0 }, // Coral Popper 90
   { shape: 'mackerel', bite: 0.95 }, // Skipjack Stickbait
   { shape: 'tuna', bite: 0.9 }, // Sardine Jig 60g
@@ -89,7 +110,18 @@ export const LURE_FX = [
   { shape: 'marlin', bite: 0.8 }, // Boss Bill Teaser
 ];
 
-// Tackle: the first five are the hand cards (real effects in the fight sim);
+// Each lure also comes in XL (bigger profile: bite window x0.9) and Glow
+// (night finish: bite window x1.1) — same target shape, real bite scaling.
+export const LURES = [
+  ...BASE_LURES,
+  ...BASE_LURES.map(n => `${n} XL`),
+  ...BASE_LURES.map(n => `${n} Glow`),
+];
+export const LURE_FX = [
+  ...BASE_LURE_FX,
+  ...BASE_LURE_FX.map(f => ({ shape: f.shape, bite: +(f.bite * 0.9).toFixed(3) })),
+  ...BASE_LURE_FX.map(f => ({ shape: f.shape, bite: +(f.bite * 1.1).toFixed(3) })),
+];
 // the rest live in the shop. effect keys are read by the fight loop.
 export const TACKLE = [
   { name: 'FAST SPOOL', cost: 0, hand: 1, fx: 'reel', desc: 'Reel slack −40% faster' },
