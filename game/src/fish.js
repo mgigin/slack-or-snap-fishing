@@ -89,6 +89,13 @@ export function drawFish(c, sp, L, opts = {}) {
       const x = -L * 0.26 + ((i * 37) % 60) / 100 * L, y = -H * (0.55 + ((i * 53) % 70) / 100);
       c.beginPath(); c.arc(x, y, L * 0.011, 0, 7); c.fill();
     }
+    // sunset rim light on the sail's leading edge + membrane glow
+    c.strokeStyle = 'rgba(255,196,110,.85)'; c.lineWidth = Math.max(2.4, L * 0.009); c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-L * 0.34, -H * 0.34);
+    c.bezierCurveTo(-L * 0.3, -H * 1.42, -L * 0.04, -H * 1.62, L * 0.15, -H * 1.36); c.stroke();
+    const glow = c.createRadialGradient(-L * 0.05, -H * 1.05, L * 0.04, -L * 0.05, -H * 1.05, L * 0.42);
+    glow.addColorStop(0, 'rgba(120,205,255,.34)'); glow.addColorStop(1, 'rgba(120,205,255,0)');
+    c.fillStyle = glow; c.fillRect(-L * 0.5, -H * 1.75, L * 0.95, H * 1.5);
   } else if (sp.shape === 'mahi') {
     fin(c, [-L * 0.36, -H * 0.4, -L * 0.1, -H * 0.95, L * 0.34, -H * 0.3, L * 0.1, -H * 0.42, -L * 0.36, -H * 0.4], sp.mark);
   } else if (sp.shape === 'snapper' || sp.shape === 'perch') {
@@ -168,6 +175,29 @@ export function drawFish(c, sp, L, opts = {}) {
     c.strokeStyle = sp.mark; c.lineWidth = Math.max(1.6, L * 0.008);
     for (let r = 0; r < 3; r++) for (let i = 0; i < 10; i++) {
       c.beginPath(); c.arc(-L * 0.36 + i * L * 0.08 + (r % 2) * L * 0.04, -H * 0.28 + r * H * 0.3, L * 0.045, 0.15, Math.PI - 0.15); c.stroke();
+    }
+  }
+  // painted scale shimmer + iridescent sheen on every large fish
+  if (detail) {
+    c.strokeStyle = 'rgba(220,245,255,.34)'; c.lineWidth = Math.max(1.3, L * 0.005);
+    for (let r = 0; r < 5; r++) for (let i = 0; i < 14; i++) {
+      const x = -L * 0.38 + i * L * 0.058 + (r % 2) * L * 0.028;
+      const y = -H * 0.42 + r * H * 0.2;
+      c.beginPath(); c.arc(x, y, L * 0.03, 0.25, Math.PI - 0.25); c.stroke();
+    }
+    const sheen = c.createLinearGradient(-L * 0.45, -H * 0.6, L * 0.3, H * 0.55);
+    sheen.addColorStop(0, 'rgba(255,214,150,.30)');
+    sheen.addColorStop(0.38, 'rgba(140,230,255,.16)');
+    sheen.addColorStop(0.62, 'rgba(120,140,255,.10)');
+    sheen.addColorStop(1, 'rgba(10,40,80,.22)');
+    c.fillStyle = sheen; c.fillRect(-L * 0.55, -H * 0.65, L * 1.1, H * 1.3);
+    // wet specular streaks along the back
+    c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const x = -L * 0.3 + i * L * 0.1;
+      c.lineWidth = Math.max(1.6, L * 0.008 - i * 0.4);
+      c.beginPath(); c.moveTo(x, -H * (0.5 - i * 0.02));
+      c.quadraticCurveTo(x + L * 0.045, -H * 0.56, x + L * 0.09, -H * (0.46 - i * 0.02)); c.stroke();
     }
   }
   // lateral line + gill curve

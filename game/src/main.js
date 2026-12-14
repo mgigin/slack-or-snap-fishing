@@ -87,17 +87,33 @@ function scene(t) {
   sky.addColorStop(0, '#146b7d'); sky.addColorStop(0.45, '#2e9db0');
   sky.addColorStop(0.78, '#f2b25c'); sky.addColorStop(1, '#f78d4b');
   c.fillStyle = sky; c.fillRect(0, 94, W, 376);
+  // painted brush bands across the sky
+  for (let i = 0; i < 9; i++) {
+    const y = 112 + i * 40, warm = i / 8;
+    c.fillStyle = `rgba(${255},${190 + warm * 40},${120},${0.05 + warm * 0.1})`;
+    c.beginPath();
+    c.moveTo(0, y);
+    for (let x = 0; x <= W; x += 160) c.quadraticCurveTo(x + 80, y - 9 + ((i * 31 + x) % 13), x + 160, y + 2);
+    c.lineTo(W, y + 15); c.lineTo(0, y + 15); c.closePath(); c.fill();
+  }
   // sun + glow low over the water
   const sun = c.createRadialGradient(520, 438, 8, 520, 438, 190);
   sun.addColorStop(0, 'rgba(255,240,200,.95)'); sun.addColorStop(0.25, 'rgba(255,205,120,.55)'); sun.addColorStop(1, 'rgba(255,180,90,0)');
   c.fillStyle = sun; c.fillRect(300, 220, 460, 260);
   c.fillStyle = '#ffe9b8'; c.beginPath(); c.arc(520, 438, 42, 0, 7); c.fill();
-  // clouds
-  c.fillStyle = 'rgba(255,236,210,.85)';
+  // clouds: shaded belly, warm lit top — painted, not flat ovals
   [[180, 150, 1], [700, 128, 0.8], [1080, 168, 1.15], [420, 196, 0.62]].forEach(([x, y, s]) => {
+    c.fillStyle = 'rgba(90,120,150,.45)';
+    c.beginPath();
+    c.ellipse(x, y + 9 * s, 74 * s, 19 * s, 0, 0, 7); c.ellipse(x - 44 * s, y + 15 * s, 46 * s, 14 * s, 0, 0, 7);
+    c.ellipse(x + 48 * s, y + 16 * s, 52 * s, 15 * s, 0, 0, 7); c.fill();
+    const cg = c.createLinearGradient(0, y - 24 * s, 0, y + 22 * s);
+    cg.addColorStop(0, 'rgba(255,248,232,.96)'); cg.addColorStop(0.6, 'rgba(255,226,190,.9)'); cg.addColorStop(1, 'rgba(246,190,150,.85)');
+    c.fillStyle = cg;
     c.beginPath();
     c.ellipse(x, y, 74 * s, 20 * s, 0, 0, 7); c.ellipse(x - 44 * s, y + 7 * s, 46 * s, 15 * s, 0, 0, 7);
-    c.ellipse(x + 48 * s, y + 8 * s, 52 * s, 16 * s, 0, 0, 7); c.fill();
+    c.ellipse(x + 48 * s, y + 8 * s, 52 * s, 16 * s, 0, 0, 7);
+    c.ellipse(x - 8 * s, y - 13 * s, 40 * s, 16 * s, 0, 0, 7); c.fill();
   });
   c.strokeStyle = 'rgba(20,50,66,.8)'; c.lineWidth = 2.4; c.lineCap = 'round';
   [[300, 168], [356, 146], [950, 140]].forEach(([x, y], i) => {
@@ -136,6 +152,16 @@ function scene(t) {
   for (let r = 0; r < 5; r++) for (let i = 0; i < 9; i++) {
     const x = ((i * 173 + r * 61 + t * (14 + r * 5)) % 1400) - 60, y = 492 + r * 32;
     c.beginPath(); c.arc(x, y, 17 + r * 3, Math.PI * 1.12, Math.PI * 1.72); c.stroke();
+  }
+  // painted depth patches + foam speckle on the sea
+  c.fillStyle = 'rgba(6,52,74,.35)';
+  [[240, 540, 210, 26], [900, 596, 300, 32], [560, 622, 240, 24]].forEach(([x, y, w, h]) => {
+    c.beginPath(); c.ellipse(x, y, w, h, 0, 0, 7); c.fill();
+  });
+  c.fillStyle = 'rgba(230,250,252,.5)';
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 149 + Math.sin(t * 1.6 + i) * 9) % W, y = 482 + ((i * 67) % 158);
+    c.fillRect(x, y, 5 + (i % 4) * 3, 1.8);
   }
 }
 
@@ -245,11 +271,14 @@ function drawLine(rod, mouth, slackFrac) {
 }
 
 function splash(x, y, s, t) {
-  c.fillStyle = 'rgba(240,252,255,.92)';
-  for (let i = 0; i < 22; i++) {
-    const a = -Math.PI * (0.08 + ((i * 37) % 84) / 100);
-    const d = s * (0.35 + ((i * 53) % 65) / 100) * (0.85 + Math.sin(t * 6 + i) * 0.15);
-    c.beginPath(); c.arc(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.72, 2 + (i % 4), 0, 7); c.fill();
+  // churned foam base
+  c.fillStyle = 'rgba(235,250,252,.75)';
+  c.beginPath(); c.ellipse(x, y + 4, s * 0.95, s * 0.17, 0, 0, 7); c.fill();
+  c.fillStyle = 'rgba(240,252,255,.95)';
+  for (let i = 0; i < 34; i++) {
+    const a = -Math.PI * (0.06 + ((i * 37) % 88) / 100);
+    const d = s * (0.35 + ((i * 53) % 75) / 100) * (0.85 + Math.sin(t * 6 + i) * 0.15);
+    c.beginPath(); c.arc(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.78, 2.2 + (i % 5), 0, 7); c.fill();
   }
   c.strokeStyle = 'rgba(240,252,255,.8)'; c.lineWidth = 3;
   [0.55, 0.85, 1.2].forEach((k, i) => {
@@ -430,14 +459,23 @@ function arenaLife(t) {
   chip(`RIVAL ${fmt(G.rival)}c`, 1136, 448, 'rgba(90,30,18,.9)', '#ffd9c4', 12.5);
 }
 
-// Interlock strip: intent -> meter answer -> tier -> bank, one chain.
+// Interlock strip: intent -> meter answer -> tier -> bank, numbered so the
+// chain reads at thumbnail size in one glance.
 function chainStrip() {
-  panel(330, 548, 620, 34, 'rgba(10,38,56,.92)', 'rgba(247,209,84,.65)');
+  panel(306, 544, 656, 40, 'rgba(10,38,56,.94)', 'rgba(247,209,84,.8)');
   const tr = tier();
-  txt(`${G.intent.label} ${G.intent.stat} +${G.intent.amt}`, 344, 565, 14.5, '#6fd3f2', 'left', 900);
-  txt('→ REEL eats slack →', 556, 565, 14.5, '#fff', 'left', 900);
-  txt(`${tr.label} ×${tr.m.toFixed(1)}`, 712, 565, 15.5, '#8ce8a8', 'left', 900);
-  txt(`→ BANK +${fmt(planBank())}c`, 824, 565, 15.5, '#f7d154', 'left', 900);
+  const steps = [
+    [`1 ${G.intent.label} +${G.intent.amt}`, '#6fd3f2'],
+    ['2 REEL eats slack', '#ffffff'],
+    [`3 ${tr.label} ×${tr.m.toFixed(1)}`, '#8ce8a8'],
+    [`4 BANK +${fmt(planBank())}c`, '#f7d154'],
+  ];
+  let x = 322;
+  steps.forEach(([s, col], i) => {
+    txt(s, x, 565, 15.5, col, 'left', 900);
+    x += c.measureText(s).width + 14;
+    if (i < 3) { txt('➜', x - 12, 565, 15, '#f7d154', 'left', 900); x += 16; }
+  });
 }
 
 // hero fish placement per phase; returns mouth in canvas coords
