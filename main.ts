@@ -1,3 +1,4 @@
+// Entry SLACK OR SNAP! by Yuko Ono for the Fishing Game bounty, 14 Dec 2026.
 // SLACK OR SNAP hand-in (Node 22, standard library only): copy game/ and
 // screenshots/ beside this file to /output (MAKEFUN_OUTPUT_DIR outside the
 // grader) and write dossier.json with the kit's vendored buildDossier.
